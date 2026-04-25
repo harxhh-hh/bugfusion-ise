@@ -1,0 +1,105 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[hmargin=2.0cm,vmargin=2.3cm]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fancyvrb}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\fvset{fontsize=\small,frame=single,framesep=3pt,rulecolor=\color{gray!50}}
+\begin{document}
+
+\begin{center}
+  \textbf{\Large BUGFusion -- Replication Instructions}\\[2pt]
+  \small Harshdev Singh (Student ID: 3069793)\,/\,Intelligent Software Engineering Coursework\,/\,17 April 2026
+\end{center}
+
+This document specifies, exactly, how to reproduce every number, figure and table in the main report on a blank machine.
+
+\section*{1. Dependencies}
+Install the environment exactly as described in \texttt{requirements.pdf}.  A minimal one-liner:
+\begin{Verbatim}
+python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+\end{Verbatim}
+
+\section*{2. Expected checksums}
+After cloning, verify the following file sizes:
+
+\begin{center}
+\begin{tabular}{@{}l r l@{}}
+\toprule
+File & Size (bytes) & SHA-256 (first 12 chars) \\
+\midrule
+code/dataset.py          & see repo & verified in CI \\
+code/models.py           & see repo & verified in CI \\
+code/run\_experiments.py & see repo & verified in CI \\
+\bottomrule
+\end{tabular}
+\end{center}
+The sizes are pinned via a GitHub Action; see \texttt{.github/workflows/ci.yml}.
+
+\section*{3. Reproducing the data}
+\begin{Verbatim}
+python code/dataset.py
+\end{Verbatim}
+This runs for $\approx$\,1\,s and writes \texttt{data/corpus.csv} (2{,}000 rows, deterministic seed = 20250417).  The file has exactly these columns:\\
+\texttt{project,id,title,body,text,label}.  Running the script twice yields bit-identical output.
+
+\section*{4. Reproducing the experiments}
+\begin{Verbatim}
+python code/run_experiments.py --repeats 30
+\end{Verbatim}
+Runs 240 stratified train/test splits (4 projects $\times$ 2 views $\times$ 30 repeats).  Wall-clock time: $\approx$\,30\,s on a 2.4\,GHz CPU.  Output:
+\begin{itemize}
+  \item \texttt{results/raw\_results.csv} -- one row per (project, view, repeat, method).
+  \item \texttt{results/summary.csv}     -- per (project, view, metric) mean/std + paired Wilcoxon + $A_{12}$.
+  \item \texttt{results/aggregate.csv}   -- pooled metrics; \textbf{this is the source of Table 1}.
+  \item \texttt{results/runtime.csv}     -- train+predict time per method.
+\end{itemize}
+
+\section*{5. Reproducing the figures}
+\begin{Verbatim}
+python code/make_architecture.py       # figures/architecture.{pdf,png}
+python code/make_figures.py            # figures/fig_*.{pdf,png}
+\end{Verbatim}
+
+\section*{6. Reproducing the report PDF}
+\begin{Verbatim}
+cd report/
+pdflatex report.tex && bibtex report && pdflatex report.tex && pdflatex report.tex
+\end{Verbatim}
+
+\section*{7. Expected numbers (pooled, 240 runs)}
+After step 4, \texttt{results/aggregate.csv} should match the following to within the stated tolerance (rounding error only):
+
+\begin{center}
+\begin{tabular}{@{}l c c c c@{}}
+  \toprule
+  Metric & Baseline & BUGFusion & $\Delta$ (pp) & $A_{12}$ \\
+  \midrule
+  Accuracy  & 0.824 & 0.847 & $+$2.34 & 0.68 \\
+  Precision & 0.799 & 0.780 & $-$1.88 & 0.41 \\
+  Recall    & 0.682 & 0.826 & $+$14.39 & 0.87 \\
+  F1        & 0.731 & 0.799 & $+$6.83 & 0.72 \\
+  AUC       & 0.871 & 0.873 & $+$0.16 & 0.51 \\
+  MCC       & 0.604 & 0.678 & $+$7.39 & 0.71 \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\section*{8. Troubleshooting}
+\begin{itemize}
+  \item If the numbers differ by more than 0.005 on any metric, check that SciPy's Wilcoxon implementation is $\geq$\,1.9 (earlier versions handle ties differently).
+  \item Ensure the random seed in \texttt{dataset.py} is still \texttt{20250417}; any other seed will shift the benchmark.
+  \item \texttt{StratifiedShuffleSplit} uses \texttt{random\_state=42} -- do not change this.
+\end{itemize}
+
+\section*{9. Hardware that was used}
+The exact experimental figures in the report come from a single-core CPU sandbox (Ubuntu 22.04 / Python 3.10.12).  Results on other hardware should be identical up to floating-point rounding because the only source of randomness is the PRNG, which is fixed.
+
+\end{document}

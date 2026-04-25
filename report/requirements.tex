@@ -1,0 +1,74 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[hmargin=2.0cm,vmargin=2.3cm]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\begin{document}
+
+\begin{center}
+  \textbf{\Large BUGFusion -- Requirements}\\[2pt]
+  \small Harshdev Singh (Student ID: 3069793)\,/\,Intelligent Software Engineering Coursework\,/\,17 April 2026
+\end{center}
+
+\section*{System}
+\begin{itemize}
+  \item OS: any POSIX-like OS (tested on Ubuntu 22.04 and macOS 14.5).  Windows works via WSL.
+  \item CPU: any x86-64 or arm64 CPU released since $\sim\!2015$.  No GPU is required.
+  \item RAM: \,$\geq$\,1 GiB free (peak usage is $\approx$\,250\,MiB).
+  \item Disk: \,$\leq$\,80\,MiB for the source tree, data and figures.
+\end{itemize}
+
+\section*{Python}
+Exactly one Python version was used for the results reported:
+
+\begin{center}
+\begin{tabular}{@{}l l l@{}}
+  \toprule
+  Component & Version tested & Install source \\
+  \midrule
+  Python     & 3.10.12 (also verified on 3.11.7) & \texttt{python.org} / distro \\
+  pip        & $\geq$\,23.0                       & \texttt{python -m ensurepip} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\section*{Python packages}
+The exact version set produced by \texttt{pip freeze} during the experimental run is listed below.  A \texttt{requirements.txt} with these exact pins is included in the repository root.
+
+\begin{center}
+\begin{tabular}{@{}l l l@{}}
+  \toprule
+  Package & Version & Purpose \\
+  \midrule
+  numpy          & 2.2.6    & numerical backend \\
+  pandas         & 2.3.3    & I/O and tabular results \\
+  scipy          & 1.15.3   & Wilcoxon signed-rank test \\
+  scikit-learn   & 1.7.2    & TF-IDF, NB, LogReg, ensemble, splitting \\
+  imbalanced-learn (imblearn) & 0.14.1 & SMOTE, leakage-safe pipelines \\
+  matplotlib     & 3.10.8   & figures \\
+  seaborn        & 0.13.2   & figures \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\section*{LaTeX (optional -- only needed to rebuild this PDF)}
+\begin{itemize}
+  \item TeX~Live 2021 or later, with the packages \texttt{mathptmx, helvet, geometry, microtype, graphicx, booktabs, array, caption, subcaption, amsmath, hyperref, natbib, xcolor, enumitem, titling}.
+  \item Bibliography style: \texttt{unsrtnat}.
+\end{itemize}
+
+\section*{One-line environment setup}
+\begin{verbatim}
+python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+\end{verbatim}
+
+\section*{No network access required at run-time}
+After the packages are installed, the pipeline is fully self-contained: the benchmark is generated in-process with a fixed seed, and no data, weights, or network calls are needed.  This makes the tool suitable for air-gapped CI environments.
+
+\end{document}

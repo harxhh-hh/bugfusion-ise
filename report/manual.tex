@@ -1,0 +1,96 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[hmargin=2.0cm,vmargin=2.3cm]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\fvset{fontsize=\small,frame=single,framesep=3pt,rulecolor=\color{gray!50}}
+
+\begin{document}
+
+\begin{center}
+  \textbf{\Large BUGFusion -- User Manual}\\[2pt]
+  \small Harshdev Singh (Student ID: 3069793)\,/\,Intelligent Software Engineering Coursework\,/\,17 April 2026
+\end{center}
+
+\section*{What is BUGFusion?}
+BUGFusion is a CPU-only command-line tool that classifies an issue-tracker report as either \emph{bug} or \emph{non-bug}.  It is a drop-in replacement for the Lab~1 baseline (TF-IDF + Multinomial Naive Bayes) that beats it on F1 of the bug class by $+6.8$\,pp on the supplied benchmark.
+
+\section*{Installation}
+\begin{Verbatim}
+git clone https://github.com/harxhh-hh/bugfusion-ise && cd bugfusion-ise
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+\end{Verbatim}
+
+\section*{Directory layout}
+\begin{Verbatim}
+bugfusion-ise/
+  code/
+    dataset.py          # deterministic benchmark generator
+    models.py           # build_baseline(), build_proposed()
+    stats.py            # Wilcoxon + Vargha-Delaney A12
+    run_experiments.py  # the main entry-point (see below)
+    make_figures.py     # rebuilds all PDF/PNG figures
+    make_architecture.py# rebuilds the architecture diagram
+    cli.py              # single-issue classifier
+  data/    corpus.csv   # auto-generated, reproducible
+  results/              # CSV output from run_experiments.py
+  figures/              # PDFs/PNGs used in the report
+  report/  report.pdf   # the 6-page submission
+  requirements.txt
+  requirements.pdf manual.pdf replication.pdf
+\end{Verbatim}
+
+\section*{Running the full evaluation}
+The following three commands reproduce every number in the report.  Total wall-clock time on a laptop is under one minute.
+\begin{Verbatim}
+python code/dataset.py             # 1-2 seconds -> data/corpus.csv
+python code/run_experiments.py     # ~30 seconds -> results/*.csv
+python code/make_figures.py        # 2 seconds   -> figures/*.{pdf,png}
+\end{Verbatim}
+
+\section*{Classifying a single issue from the shell}
+\begin{Verbatim}
+# BUGFusion command-line classifier
+python code/cli.py --train data/corpus.csv \
+    --text "Traceback (most recent call last): RuntimeError on backward()"
+# => label = bug   P(bug) = 0.94
+
+python code/cli.py --train data/corpus.csv --threshold 0.75 \
+    --text "RFC: should we add a --dry-run flag?"
+# => label = nonbug  P(bug) = 0.17
+\end{Verbatim}
+
+\texttt{--threshold} lets the operator trade off precision against recall; the default is $0.5$.  Larger values shift the decision toward \emph{precision} (fewer false alarms, at the cost of recall).
+
+\section*{Using your own data}
+Any CSV with \texttt{text} and \texttt{label} columns will work, where \texttt{label} is $\in\{0,1\}$ ($1$ = bug).  For instance, the public NLBSE'23 dataset is loaded as follows:
+\begin{Verbatim}
+from datasets import load_dataset   # pip install datasets
+ds = load_dataset("NLBSE/nlbse23-issue-classification", split="train")
+ds.to_pandas().assign(label=lambda d: (d.labels == "bug").astype(int))\
+  .rename(columns={"issue_title": "title", "issue_body": "body"})\
+  .assign(text=lambda d: d.title.fillna("") + ". " + d.body.fillna(""))\
+  .to_csv("data/nlbse23.csv", index=False)
+python code/run_experiments.py --data data/nlbse23.csv
+\end{Verbatim}
+
+\section*{Interpreting the output}
+\texttt{results/aggregate.csv} contains one row per metric with the mean of the baseline, the mean of BUGFusion, the delta, the paired Wilcoxon $p$-value, and the Vargha--Delaney $A_{12}$ effect size.  \texttt{results/summary.csv} breaks the same figures down per (project, view), and \texttt{results/raw\_results.csv} has one row per run.
+
+\section*{Troubleshooting}
+\begin{itemize}
+  \item \emph{``ModuleNotFoundError: imblearn''} -- you forgot to install \texttt{imbalanced-learn} (it is in \texttt{requirements.txt}).
+  \item \emph{``numpy 2.x vs 1.x mismatch''} -- pin \texttt{numpy==2.2.6} (the version used for the results in the report); scikit-learn $\geq$\,1.5 fully supports NumPy 2.
+  \item \emph{All metrics identical between baseline and proposed} -- this happens if the label column is constant; check the input CSV.
+\end{itemize}
+
+\end{document}
